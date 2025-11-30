@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.*
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import kotlinx.coroutines.launch
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -35,6 +37,8 @@ fun AddEditUrlScreen(
     val uiState by viewModel.uiState.collectAsState()
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     // Image picker launcher (no permission needed on Android 13+ for GetContent)
     val imagePickerLauncher = rememberLauncherForActivityResult(
@@ -66,7 +70,8 @@ fun AddEditUrlScreen(
                     titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -83,9 +88,36 @@ fun AddEditUrlScreen(
                 label = { Text("URL") },
                 leadingIcon = { Icon(Icons.Default.Link, contentDescription = null) },
                 trailingIcon = {
-                    if (uiState.url.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onUrlChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear")
+                    Row {
+                        // Copy button - only show when URL is not empty
+                        if (uiState.url.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    // Copy URL to clipboard using Android ClipboardManager
+                                    val systemClipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                        as android.content.ClipboardManager
+                                    val clip = android.content.ClipData.newPlainText("URL", uiState.url)
+                                    systemClipboard.setPrimaryClip(clip)
+
+                                    // Show confirmation snackbar
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            message = "URL copied to clipboard",
+                                            duration = SnackbarDuration.Short
+                                        )
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Default.ContentCopy,
+                                    contentDescription = "Copy URL",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            // Clear button
+                            IconButton(onClick = { viewModel.onUrlChange("") }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear")
+                            }
                         }
                     }
                 },
